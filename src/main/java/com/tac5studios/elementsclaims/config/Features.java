@@ -49,7 +49,7 @@ public final class Features {
     public static BooleanValue SUB_AREAS, SUB_AREA_TRUST, SUB_AREA_VISITOR_FLAGS, SUB_AREA_MANAGER, SUB_AREA_LEAVE_WAIT;
 
     // Integrations
-    public static BooleanValue INTEGRATIONS, API;
+    public static BooleanValue INTEGRATIONS, API, TEAMS;
     private static final Map<String, BooleanValue> MODS = new LinkedHashMap<>();
 
     // Lag and entity limits
@@ -175,6 +175,7 @@ public final class Features {
         b.comment("Links to other mods. Each one is only used when that mod is installed.").push("integrations");
         INTEGRATIONS = sw(b, "enabled", true, "Turn all mod links on or off. (restart)");
         API = sw(b, "api", true, "Other mods can ask Elements: Claims \"may this player do this here?\".");
+        TEAMS = sw(b, "teams", true, "Elements: Teams: team claims, the Team claim / Personal claim choice and /trustteam. Only used when Teams is installed.");
         b.push("mods");
         for (KnownMods.Mod m : KnownMods.ALL) {
             if (!ModList.get().isLoaded(m.id())) continue;

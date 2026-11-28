@@ -46,9 +46,18 @@ public final class ClaimsConfig {
     public static Block blockOwn = Blocks.LIME_CONCRETE, blockTrusted = Blocks.LIGHT_BLUE_CONCRETE, blockOther = Blocks.RED_CONCRETE,
             blockAdmin = Blocks.ORANGE_CONCRETE, blockSubArea = Blocks.YELLOW_CONCRETE, blockPreview = Blocks.WHITE_CONCRETE;
     public static int colorOther, colorAdmin;
+    /** [maps] - BlueMap and squaremap. */
+    public static boolean mapShowOwner = true, mapHidePrivate;
+    public static double mapFillOpacity = 0.25;
+    public static int mapStrokeWeight = 2, mapRefreshSeconds = 30;
+    public static String mapLayerName = "Claims";
     /** [cartography] - claims sent to Codex: Cartography. */
     public static int mapRange = 16, mapClaimRange = 32, mapMarksPerClaim = 10, mapRequestsPerSecond = 4;
     public static boolean mapShowPrivateNames;
+    /** [teams] - Elements: Teams. */
+    public static String teamClaimRank = "member", teamClaimName = "{team}";
+    public static int teamChoiceSeconds = 60, teamChunksPerMember = 100, teamMaxChunks;
+    public static String teamWhoCanClaim = "all";
 
     private ClaimsConfig() {}
 
@@ -89,11 +98,24 @@ public final class ClaimsConfig {
         blockPreview = block(FILE.str("borders.blocks.preview", "minecraft:white_concrete"), Blocks.WHITE_CONCRETE);
         colorOther = color(FILE.str("maps.colors.other", "#FF5555"), 0xFF5555);
         colorAdmin = color(FILE.str("maps.colors.admin", "#FFAA00"), 0xFFAA00);
+        mapShowOwner = FILE.bool("maps.show_owner", true);
+        mapHidePrivate = FILE.bool("maps.hide_private", false);
+        mapFillOpacity = Math.max(0, Math.min(100, FILE.num("maps.fill_opacity", 25))) / 100.0;
+        mapStrokeWeight = Math.max(0, Math.min(10, FILE.num("maps.stroke_weight", 2)));
+        mapLayerName = FILE.str("maps.layer_name", "Claims");
+        mapRefreshSeconds = Math.max(5, Math.min(600, FILE.num("maps.refresh_seconds", 30)));
         mapRange = Math.max(4, Math.min(64, FILE.num("cartography.range", 16)));
         mapClaimRange = Math.max(1, Math.min(256, FILE.num("cartography.claim_range", 32)));
         mapShowPrivateNames = FILE.bool("cartography.show_private_names", false);
         mapMarksPerClaim = Math.max(0, Math.min(50, FILE.num("cartography.marks_per_claim", 10)));
         mapRequestsPerSecond = Math.max(1, Math.min(20, FILE.num("cartography.requests_per_second", 4)));
+        teamClaimRank = FILE.str("teams.member_rank", "member");
+        teamClaimName = FILE.str("teams.claim_name", "{team}");
+        teamChoiceSeconds = Math.max(10, Math.min(600, FILE.num("teams.choice_seconds", 60)));
+        teamChunksPerMember = Math.max(0, FILE.num("teams.chunks_per_member", 100));
+        teamMaxChunks = Math.max(0, FILE.num("teams.max_chunks", 0));
+        String who = FILE.str("teams.who_can_claim", "all").toLowerCase(java.util.Locale.ROOT);
+        teamWhoCanClaim = who.equals("leader") || who.equals("officers") ? who : "all";
     }
 
     /** Keeps a property count between 1 and the hard cap of 5. */

@@ -74,8 +74,23 @@ sub_area = "minecraft:yellow_concrete"
 # The unclaimed chunk you stand in while holding the Deed.
 preview = "minecraft:white_concrete"
 
+[maps]
+# BlueMap and squaremap. Switches: features.toml [maps]. Each claim is one outline with its name on hover.
+# Show the owner's name after the claim name on hover.
+show_owner = true
+# Leave private claims off the web maps.
+hide_private = false
+# How see-through the inside of a claim is: 0 (clear) to 100 (solid).
+fill_opacity = 25
+# Outline width in pixels (0-10).
+stroke_weight = 2
+# Name of the map layer players can switch on and off.
+layer_name = "Claims"
+# How soon the maps update after claims change (seconds, 5-600).
+refresh_seconds = 30
+
 [maps.colors]
-# Claim colours on web maps.
+# Claim colours on web maps. "other" is every player claim.
 other = "#FF5555"
 admin = "#FFAA00"
 
@@ -92,6 +107,23 @@ show_private_names = false
 marks_per_claim = 10
 # Map requests (claim, unclaim, marks) a player can send per second.
 requests_per_second = 4
+
+[teams]
+# Team claims. Only used when Elements: Teams, FTB Teams (party teams) or Argonauts (guilds) is installed.
+# Each has its own switch under [integrations.mods] in features.toml, which appears once that mod is installed.
+# Rank team members get in their team's claim (a rank id, e.g. "member" or "admin"). The team leader is the owner.
+member_rank = "member"
+# Name of a new team claim. {team} = the team's name.
+claim_name = "{team}"
+# Seconds a player has to click Team claim or Personal claim.
+choice_seconds = 60
+# FTB Teams and Argonauts only (Elements: Teams sets these itself):
+# Chunks a team may claim for each member. Never taken from anyone's own chunks.
+chunks_per_member = 100
+# Most chunks one team can claim (0 = no limit).
+max_chunks = 0
+# Who can claim land for the team: "all" members, "officers" (FTB officers / Argonauts members who can manage members) or the "leader".
+who_can_claim = "all"
 
 [backups]
 # How many backups of claims.json to keep in <world>/elements_claims/backups/. Switches are in features.toml [backups].

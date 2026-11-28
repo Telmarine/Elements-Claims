@@ -169,18 +169,32 @@ public final class ClaimStore {
         return Collections.unmodifiableCollection(CLAIMS.values());
     }
 
-    /** Player claims owned by this player (admin claims never count). */
+    /** Player claims owned by this player (admin claims and team claims never count). With a team id: its team claims. */
     public static List<Claim> ownedBy(UUID player) {
         List<Claim> out = new ArrayList<>();
-        for (Claim c : CLAIMS.values()) if (!c.isAdmin() && c.isOwner(player)) out.add(c);
+        for (Claim c : CLAIMS.values()) if (!c.isAdmin() && c.ownedBy(player)) out.add(c);
         return out;
     }
 
-    /** Chunks this player has claimed — the Deed's counter. */
+    /** Chunks this player has claimed — the Deed's counter. With a team id: the team's claimed chunks. */
     public static int chunksUsed(UUID player) {
         int n = 0;
-        for (Claim c : CLAIMS.values()) if (!c.isAdmin() && c.isOwner(player)) n += c.chunkCount();
+        for (Claim c : CLAIMS.values()) if (!c.isAdmin() && c.ownedBy(player)) n += c.chunkCount();
         return n;
+    }
+
+    /** Remove every claim a team owns and the team from every other claim (the team was disbanded). */
+    public static int removeTeam(UUID team) {
+        int removed = 0;
+        for (Claim c : new ArrayList<>(CLAIMS.values())) {
+            if (c.isTeam() && c.ownedBy(team)) {
+                delete(c);
+                removed++;
+            } else if (c.teams().remove(team) != null) {
+                markDirty();
+            }
+        }
+        return removed;
     }
 
     public static PlayerData player(UUID id) {
@@ -549,6 +563,12 @@ public final class ClaimStore {
         o.addProperty("dimension", c.dimension());
         o.addProperty("created", c.created());
         o.addProperty("private", c.isPrivate());
+        if (c.isTeam()) o.addProperty("team", true);
+        if (!c.teams().isEmpty()) {
+            JsonObject t = new JsonObject();
+            c.teams().forEach((id, rank) -> t.addProperty(id.toString(), rank));
+            o.add("teams", t);
+        }
         // chunks per dimension: {"minecraft:overworld": [[x, z], ...], "minecraft:the_nether": [...]}
         JsonObject byDim = new JsonObject();
         c.chunksByDim().forEach((dim, set) -> {
@@ -692,6 +712,16 @@ public final class ClaimStore {
                 o.get("name").getAsString(), o.get("dimension").getAsString(),
                 o.has("created") ? o.get("created").getAsLong() : System.currentTimeMillis());
         c.setPrivate(o.has("private") && o.get("private").getAsBoolean());
+        c.setTeam(o.has("team") && o.get("team").getAsBoolean());
+        if (o.has("teams")) {
+            for (Map.Entry<String, JsonElement> t : o.getAsJsonObject("teams").entrySet()) {
+                try {
+                    c.teams().put(UUID.fromString(t.getKey()), t.getValue().getAsString());
+                } catch (IllegalArgumentException ignored) {
+                    // skip a broken entry
+                }
+            }
+        }
         if (o.has("chunks_by_dim")) {
             for (Map.Entry<String, JsonElement> d : o.getAsJsonObject("chunks_by_dim").entrySet()) {
                 for (JsonElement e : d.getValue().getAsJsonArray()) {

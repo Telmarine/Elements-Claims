@@ -24,7 +24,10 @@ public final class KnownMods {
             new Mod("elements_economy", "Elements: Economy: shops use the Shops flags."),
             new Mod("minecolonies", "MineColonies: no claims over colonies."),
             new Mod("apothic_spawners", "Apothic Spawners: changing spawners needs Build."),
-            new Mod("piggyback", "Piggyback: riding players uses Vehicles & Riding.")
+            new Mod("piggyback", "Piggyback: riding players uses Vehicles & Riding."),
+            new Mod("elements_teams", "Elements: Teams: team claims, the Team claim / Personal claim choice and /trustteam."),
+            new Mod("ftbteams", "FTB Teams: party teams get team claims, the Team claim / Personal claim choice and /trustteam."),
+            new Mod("argonauts", "Argonauts: guilds get team claims, the Team claim / Personal claim choice and /trustteam.")
     );
 
     private KnownMods() {}

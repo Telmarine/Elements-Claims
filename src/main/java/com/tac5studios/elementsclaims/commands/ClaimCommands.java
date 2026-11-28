@@ -76,6 +76,10 @@ public final class ClaimCommands {
                             if (ok) com.tac5studios.elementsclaims.deed.Deed.refreshAll(p);
                             return ok ? 1 : 0;
                         })));
+        // /claim choose team|personal         answer the Team claim / Personal claim question (Elements: Teams)
+        claim.then(Commands.literal("choose")
+                .then(Commands.literal("team").executes(ctx -> choose(ctx, true)))
+                .then(Commands.literal("personal").executes(ctx -> choose(ctx, false))));
         // /claim <property> manage            make it your active property
         // /claim <property> transfer <player> give it to another player (with a confirm screen)
         claim.then(Commands.argument("property", StringArgumentType.string())
@@ -180,6 +184,17 @@ public final class ClaimCommands {
         Claim c = Claiming.propertyNamed(p.getUUID(), name);
         if (c == null) Msg.send(p, "claim.no_property", "claim", name);
         return c;
+    }
+
+    private static int choose(CommandContext<CommandSourceStack> ctx, boolean forTeam) {
+        ServerPlayer p = ctx.getSource().getPlayer();
+        if (p == null) {
+            Msg.fail(ctx.getSource(), "general.players_only");
+            return 0;
+        }
+        int done = Claiming.choose(p, forTeam);
+        if (done > 0) com.tac5studios.elementsclaims.deed.Deed.refreshAll(p);
+        return done;
     }
 
     private static int manage(CommandContext<CommandSourceStack> ctx) {

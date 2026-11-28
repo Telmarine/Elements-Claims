@@ -19,7 +19,11 @@ import java.util.UUID;
 public final class Claim {
 
     private final UUID id;
-    private UUID owner;          // null for admin claims
+    private UUID owner;          // null for admin claims; the team id for team claims
+    /** Team claim: owned by an Elements: Teams team (owner = team id). The team leader acts as the owner. */
+    private boolean team;
+    /** Teams added to this claim (Elements: Teams): team id -> rank id their members get. */
+    private final Map<UUID, String> teams = new LinkedHashMap<>();
     private final boolean admin;
     private String name;
     private final String dimension;
@@ -130,8 +134,45 @@ public final class Claim {
         return created;
     }
 
+    /** Owner of this claim: the owning player, or for a team claim the team leader. */
     public boolean isOwner(UUID player) {
-        return owner != null && owner.equals(player);
+        if (owner == null || player == null) return false;
+        if (owner.equals(player)) return true;
+        return team && player.equals(com.tac5studios.elementsclaims.integration.TeamsHook.leader(owner));
+    }
+
+    /** True only when the owner field is this id (a player's own claim, or the team id of a team claim). */
+    public boolean ownedBy(UUID id) {
+        return owner != null && owner.equals(id);
+    }
+
+    // ---------- teams (Elements: Teams) ----------
+
+    public boolean isTeam() {
+        return team;
+    }
+
+    public void setTeam(boolean team) {
+        this.team = team;
+    }
+
+    public Map<UUID, String> teams() {
+        return teams;
+    }
+
+    /** The rank this player gets through a team (team claim membership or a team added to the claim), or null. */
+    private Rank teamRank(UUID player) {
+        if (!team && teams.isEmpty()) return null;
+        if (team && com.tac5studios.elementsclaims.integration.TeamsHook.isMember(owner, player)) {
+            Rank r = rank(com.tac5studios.elementsclaims.config.ClaimsConfig.teamClaimRank);
+            return r != null && !r.isOwner() && !r.isVisitor() ? r : lowestTrusted();
+        }
+        if (teams.isEmpty()) return null;
+        UUID t = com.tac5studios.elementsclaims.integration.TeamsHook.teamOf(player);
+        String id = t == null ? null : teams.get(t);
+        if (id == null) return null;
+        Rank r = rank(id);
+        return r != null && !r.isOwner() && !r.isVisitor() ? r : null;
     }
 
     // ---------- chunks ----------
@@ -204,7 +245,8 @@ public final class Claim {
             Rank r = rank(id);
             if (r != null && !r.isVisitor()) return r;
         }
-        return visitorRank();
+        Rank viaTeam = teamRank(player);
+        return viaTeam != null ? viaTeam : visitorRank();
     }
 
     // ---------- members ----------
@@ -214,7 +256,7 @@ public final class Claim {
     }
 
     public boolean isMember(UUID player) {
-        return members.containsKey(player);
+        return members.containsKey(player) || teamRank(player) != null;
     }
 
     /** Owner or a member (any rank above Visitor). */

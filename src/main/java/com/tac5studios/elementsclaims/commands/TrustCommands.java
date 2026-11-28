@@ -13,6 +13,7 @@ import com.tac5studios.elementsclaims.claim.Manage;
 import com.tac5studios.elementsclaims.claim.Rank;
 import com.tac5studios.elementsclaims.claim.SubArea;
 import com.tac5studios.elementsclaims.config.Features;
+import com.tac5studios.elementsclaims.integration.TeamsHook;
 import com.tac5studios.elementsclaims.messages.Msg;
 import com.tac5studios.elementsclaims.perms.Perm;
 import com.tac5studios.elementsclaims.subarea.SubAreas;
@@ -39,7 +40,7 @@ import java.util.UUID;
  *   /untrust <player>   remove
  *   /trustlist          who is trusted, by rank
  * Standing in one of your claims = that claim. Anywhere else = all your claims.
- *
+ * <p>
  * Sub-areas (stand in the claim the sub-area is in):
  *   /trust <player> <subarea> <rank>   give the player that rank inside the sub-area only
  *   /untrust <player> <subarea>        take them out of the sub-area (their claim rank stays)
@@ -81,6 +82,23 @@ public final class TrustCommands {
         d.register(Commands.literal("trustlist")
                 .requires(s -> Perm.has(s, Perm.USE))
                 .executes(TrustCommands::list));
+
+        // Elements: Teams: /trustteam <team> [rank]  ·  /untrustteam <team>
+        if (TeamsHook.installed()) {
+            d.register(Commands.literal("trustteam")
+                    .requires(s -> Perm.has(s, Perm.USE))
+                    .then(Commands.argument("team", StringArgumentType.string())
+                            .suggests((ctx, b) -> SharedSuggestionProvider.suggest(quoted(TeamsHook.teamNames()), b))
+                            .executes(ctx -> trustTeam(ctx, null))
+                            .then(Commands.argument("rank", StringArgumentType.string())
+                                    .suggests((ctx, b) -> SharedSuggestionProvider.suggest(claimRankNames(ctx.getSource()), b))
+                                    .executes(ctx -> trustTeam(ctx, StringArgumentType.getString(ctx, "rank"))))));
+            d.register(Commands.literal("untrustteam")
+                    .requires(s -> Perm.has(s, Perm.USE))
+                    .then(Commands.argument("team", StringArgumentType.string())
+                            .suggests((ctx, b) -> SharedSuggestionProvider.suggest(quoted(TeamsHook.teamNames()), b))
+                            .executes(TrustCommands::untrustTeam)));
+        }
     }
 
     /**
@@ -129,12 +147,106 @@ public final class TrustCommands {
             }
             ClaimStore.markDirty();
             done++;
-            String where = claims.size() == 1 ? claims.get(0).name() : Msg.raw("trust.all_claims", "count", claims.size());
-            Msg.send(p, "trust.added", "player", gp.getName(), "claim", where, "rank", claims.get(0).lowestTrusted().name());
+            String where = claims.size() == 1 ? claims.getFirst().name() : Msg.raw("trust.all_claims", "count", claims.size());
+            Msg.send(p, "trust.added", "player", gp.getName(), "claim", where, "rank", claims.getFirst().lowestTrusted().name());
             ServerPlayer target = p.server.getPlayerList().getPlayer(id);
             if (target != null && ClaimStore.player(id).trustMessages) Msg.send(target, "trust.added_target", "player", p.getGameProfile().getName(), "claim", where);
         }
         return done;
+    }
+
+    // ---------- teams (Elements: Teams) ----------
+
+    private static Collection<String> quoted(Collection<String> names) {
+        List<String> out = new ArrayList<>();
+        for (String n : names) out.add(n.matches("[A-Za-z0-9_.+-]+") ? n : "\"" + n.replace("\"", "") + "\"");
+        return out;
+    }
+
+    /** Rank names (not Owner, not Visitor) of the claim you stand in, else your first claim. */
+    private static Collection<String> claimRankNames(CommandSourceStack source) {
+        ServerPlayer p = source.getPlayer();
+        List<String> out = new ArrayList<>();
+        if (p == null) return out;
+        List<Claim> claims = targets(p);
+        if (claims.isEmpty()) return out;
+        for (Rank r : claims.getFirst().ranks()) if (!r.isOwner() && !r.isVisitor()) out.add(quoted(List.of(r.name())).iterator().next());
+        return out;
+    }
+
+    private static Rank rankByName(Claim c, String name) {
+        for (Rank r : c.ranks()) if (!r.isOwner() && !r.isVisitor() && (r.name().equalsIgnoreCase(name) || r.id().equalsIgnoreCase(name))) return r;
+        return null;
+    }
+
+    private static int trustTeam(CommandContext<CommandSourceStack> ctx, String rankName) {
+        ServerPlayer p = ctx.getSource().getPlayer();
+        if (p == null) {
+            Msg.fail(ctx.getSource(), "general.players_only");
+            return 0;
+        }
+        String teamName = StringArgumentType.getString(ctx, "team");
+        UUID team = TeamsHook.teamByName(teamName);
+        if (team == null) {
+            Msg.send(p, "team.unknown", "team", teamName);
+            return 0;
+        }
+        List<Claim> claims = targets(p);
+        if (claims.isEmpty()) {
+            Msg.send(p, "trust.no_claims");
+            return 0;
+        }
+        int added = 0;
+        String shown = null;
+        for (Claim c : claims) {
+            if (c.isTeam() && c.ownedBy(team)) continue; // the team's own claim
+            Rank r = rankName == null ? c.lowestTrusted() : rankByName(c, rankName);
+            if (r == null) {
+                Msg.send(p, "trust.sub_unknown_rank", "rank", rankName);
+                return 0;
+            }
+            c.teams().put(team, r.id());
+            shown = r.name();
+            added++;
+            com.tac5studios.elementsclaims.log.ActionLog.log(com.tac5studios.elementsclaims.log.ActionLog.Category.MEMBERS, p, c, "team trusted", TeamsHook.name(team) + " as " + r.name());
+        }
+        if (added == 0) {
+            Msg.send(p, "team.own_claim");
+            return 0;
+        }
+        ClaimStore.markDirty();
+        String where = claims.size() == 1 ? claims.getFirst().name() : Msg.raw("trust.all_claims", "count", claims.size());
+        Msg.send(p, "team.trusted", "team", TeamsHook.name(team), "claim", where, "rank", shown);
+        return 1;
+    }
+
+    private static int untrustTeam(CommandContext<CommandSourceStack> ctx) {
+        ServerPlayer p = ctx.getSource().getPlayer();
+        if (p == null) {
+            Msg.fail(ctx.getSource(), "general.players_only");
+            return 0;
+        }
+        String teamName = StringArgumentType.getString(ctx, "team");
+        UUID team = TeamsHook.teamByName(teamName);
+        if (team == null) {
+            Msg.send(p, "team.unknown", "team", teamName);
+            return 0;
+        }
+        List<Claim> claims = targets(p);
+        int removed = 0;
+        for (Claim c : claims) {
+            if (c.teams().remove(team) == null) continue;
+            removed++;
+            com.tac5studios.elementsclaims.log.ActionLog.log(com.tac5studios.elementsclaims.log.ActionLog.Category.MEMBERS, p, c, "team untrusted", TeamsHook.name(team));
+        }
+        if (removed == 0) {
+            Msg.send(p, "team.not_trusted", "team", TeamsHook.name(team));
+            return 0;
+        }
+        ClaimStore.markDirty();
+        String where = claims.size() == 1 ? claims.getFirst().name() : Msg.raw("trust.all_claims", "count", claims.size());
+        Msg.send(p, "team.untrusted", "team", TeamsHook.name(team), "claim", where);
+        return 1;
     }
 
     private static int untrust(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
@@ -167,7 +279,7 @@ public final class TrustCommands {
             }
             ClaimStore.markDirty();
             done++;
-            String where = claims.size() == 1 ? claims.get(0).name() : Msg.raw("trust.all_claims", "count", claims.size());
+            String where = claims.size() == 1 ? claims.getFirst().name() : Msg.raw("trust.all_claims", "count", claims.size());
             Msg.send(p, "trust.removed", "player", gp.getName(), "claim", where);
         }
         return done;
@@ -222,12 +334,13 @@ public final class TrustCommands {
     }
 
     /** Managers (not the owner) can't touch themselves or anyone at or above their own rank. */
-    private static boolean managerMay(ServerPlayer p, Claim c, SubArea a, UUID target) {
-        if (Manage.full(p, c)) return true;
-        if (target.equals(p.getUUID())) return false;
+    /** True when a sub-area manager may not change this player. */
+    private static boolean managerMayNot(ServerPlayer p, Claim c, SubArea a, UUID target) {
+        if (Manage.full(p, c)) return false;
+        if (target.equals(p.getUUID())) return true;
         String rid = a.members().get(target);
         Rank r = rid == null ? null : c.rank(rid);
-        return r == null || SubAreas.assignable(p, c, a).contains(r);
+        return r != null && !SubAreas.assignable(p, c, a).contains(r);
     }
 
     private static SubArea findSubArea(Claim c, String name) {
@@ -275,7 +388,7 @@ public final class TrustCommands {
                 Msg.send(p, "trust.sub_banned", "player", gp.getName(), "claim", c.name());
                 continue;
             }
-            if (!managerMay(p, c, area, id)) {
+            if (managerMayNot(p, c, area, id)) {
                 Msg.send(p, "subarea.manager_cant", "player", gp.getName());
                 continue;
             }
@@ -318,7 +431,7 @@ public final class TrustCommands {
                 Msg.send(p, "trust.sub_not_member", "player", gp.getName(), "area", area.name());
                 continue;
             }
-            if (!managerMay(p, c, area, gp.getId())) {
+            if (managerMayNot(p, c, area, gp.getId())) {
                 Msg.send(p, "subarea.manager_cant", "player", gp.getName());
                 continue;
             }

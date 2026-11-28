@@ -4,6 +4,7 @@ import com.tac5studios.elementsclaims.log.ActionLog;
 import com.mojang.authlib.GameProfile;
 import com.tac5studios.elementsclaims.config.ClaimsConfig;
 import com.tac5studios.elementsclaims.config.Features;
+import com.tac5studios.elementsclaims.integration.TeamsHook;
 import com.tac5studios.elementsclaims.messages.Msg;
 import com.tac5studios.elementsclaims.perms.Perm;
 import net.minecraft.server.MinecraftServer;
@@ -61,7 +62,7 @@ public final class Claiming {
     public static Claim activeProperty(UUID player) {
         PlayerData d = ClaimStore.player(player);
         Claim c = d.activeProperty == null ? null : ClaimStore.byId(d.activeProperty);
-        if (c != null && !c.isAdmin() && c.isOwner(player)) return c;
+        if (c != null && !c.isAdmin() && c.ownedBy(player)) return c;
         Claim oldest = null;
         for (Claim o : ClaimStore.ownedBy(player)) if (oldest == null || o.created() < oldest.created()) oldest = o;
         d.activeProperty = oldest == null ? null : oldest.id();
@@ -106,6 +107,16 @@ public final class Claiming {
      * Messages the player when something is refused; with quiet, the "claimed" line is left to the caller.
      */
     public static boolean claimAt(ServerPlayer player, String dim, ChunkPos pos, String newProperty, boolean quiet) {
+        return claimAt(player, dim, pos, newProperty, quiet, null);
+    }
+
+    /**
+     * @param forTeam null = ask when the player can claim for a team (Elements: Teams), true = team claim,
+     *                false = personal claim
+     */
+    public static boolean claimAt(ServerPlayer player, String dim, ChunkPos pos, String newProperty, boolean quiet, Boolean forTeam) {
+        if (forTeam == null && askTeamOrPersonal(player, dim, java.util.List.of(pos.toLong()), newProperty, quiet)) return false;
+        if (Boolean.TRUE.equals(forTeam)) return claimForTeam(player, dim, pos, quiet);
         if (!Features.on(Features.CLAIMS)) {
             Msg.send(player, "general.disabled");
             return false;
@@ -263,7 +274,7 @@ public final class Claiming {
         for (int dx = -radius; dx <= radius; dx++) {
             for (int dz = -radius; dz <= radius; dz++) {
                 Claim c = ClaimStore.at(dim, ChunkPos.asLong(pos.x + dx, pos.z + dz));
-                if (c != null && !c.isOwner(player)) return c;
+                if (c != null && !c.isOwner(player) && !(c.isTeam() && TeamsHook.isMember(c.owner(), player))) return c;
             }
         }
         return null;
@@ -287,7 +298,7 @@ public final class Claiming {
             Msg.send(player, "claim.not_claimed");
             return false;
         }
-        boolean own = c.isOwner(player.getUUID());
+        boolean own = c.isOwner(player.getUUID()) || teamClaimer(player.getUUID(), c);
         if (!own) {
             boolean staff = c.isAdmin() ? Perm.has(player, Perm.ADMIN) : Perm.has(player, Perm.BYPASS);
             if (!staff) {
@@ -302,7 +313,9 @@ public final class Claiming {
                 ActionLog.chunk(dim, pos.x, pos.z) + (gone ? " (last chunk, property removed)" : "") + (own || c.isAdmin() ? "" : " (staff)")
                         + (quiet ? " (map)" : ""));
         if (quiet) return true;
-        if (own) {
+        if (own && c.isTeam()) {
+            Msg.send(player, "team.unclaimed", "claim", c.name(), "used", ClaimStore.chunksUsed(c.owner()), "max", TeamsHook.claimAllowance(c.owner()));
+        } else if (own) {
             int used = ClaimStore.chunksUsed(player.getUUID());
             Msg.send(player, "claim.unclaimed", "claim", c.name(), "used", used, "max", allowance(player));
         } else {
@@ -311,10 +324,123 @@ public final class Claiming {
         return true;
     }
 
+    // ---------- team claims (Elements: Teams) ----------
+
+    /** A claim waiting for the player to pick Team claim or Personal claim. */
+    private record Pending(String dim, java.util.List<Long> chunks, String newProperty, boolean quiet, long until) {}
+
+    private static final java.util.Map<UUID, Pending> PENDING = new java.util.HashMap<>();
+
+    /** True when this player may claim and unclaim this team claim's land (team permission Claim for Team). */
+    public static boolean teamClaimer(UUID player, Claim c) {
+        return c.isTeam() && TeamsHook.isMember(c.owner(), player) && TeamsHook.canClaim(player);
+    }
+
+    /**
+     * When the player is in a team of two or more and may claim for it, ask Team claim or Personal claim and
+     * keep the chunks until they answer. Returns true when the question was asked (nothing claimed yet).
+     */
+    public static boolean askTeamOrPersonal(ServerPlayer player, String dim, java.util.List<Long> chunks, String newProperty, boolean quiet) {
+        if (!Features.on(Features.CLAIMS) || TeamsHook.claimingTeam(player.getUUID()) == null) return false;
+        PENDING.put(player.getUUID(), new Pending(dim, java.util.List.copyOf(chunks), newProperty, quiet,
+                System.currentTimeMillis() + ClaimsConfig.teamChoiceSeconds * 1000L));
+        player.sendSystemMessage(Msg.text("team.choose", "count", chunks.size()));
+        player.sendSystemMessage(Msg.join(
+                Msg.button("team.button_team", "team.button_team_hover", "/claim choose team"),
+                Msg.button("team.button_personal", "team.button_personal_hover", "/claim choose personal")));
+        return true;
+    }
+
+    /** The answer to {@link #askTeamOrPersonal}. Returns the number of chunks claimed. */
+    public static int choose(ServerPlayer player, boolean forTeam) {
+        Pending p = PENDING.remove(player.getUUID());
+        if (p == null || p.until() < System.currentTimeMillis()) {
+            Msg.send(player, "team.nothing_to_choose");
+            return 0;
+        }
+        int done = 0;
+        for (long ch : p.chunks()) {
+            boolean quiet = p.quiet() || p.chunks().size() > 1;
+            if (claimAt(player, p.dim(), new ChunkPos(ch), p.newProperty(), quiet, forTeam)) done++;
+        }
+        if (done > 0 && p.chunks().size() > 1) {
+            if (forTeam) {
+                UUID team = TeamsHook.teamOf(player.getUUID());
+                if (team != null) Msg.send(player, "team.claimed_many", "count", done, "team", TeamsHook.name(team),
+                        "used", ClaimStore.chunksUsed(team), "max", TeamsHook.claimAllowance(team));
+            } else {
+                Msg.send(player, "map.claimed", "count", done, "used", ClaimStore.chunksUsed(player.getUUID()), "max", allowance(player));
+            }
+        }
+        return done;
+    }
+
+    /** Claim one chunk for the player's team. The team's allowance is used, never the player's own. */
+    private static boolean claimForTeam(ServerPlayer player, String dim, ChunkPos pos, boolean quiet) {
+        if (!Features.on(Features.CLAIMS)) {
+            Msg.send(player, "general.disabled");
+            return false;
+        }
+        UUID team = TeamsHook.claimingTeam(player.getUUID());
+        if (team == null) {
+            Msg.send(player, "team.cant_claim");
+            return false;
+        }
+        if (!ClaimsConfig.dimensionAllowed(dim)) {
+            Msg.send(player, "claim.dimension_blocked");
+            return false;
+        }
+        Claim existing = ClaimStore.at(dim, pos);
+        if (existing != null) {
+            if (existing.isTeam() && existing.ownedBy(team)) Msg.send(player, "claim.already_yours", "claim", existing.name());
+            else Msg.send(player, "claim.taken", "claim", existing.name(), "owner", ownerName(player.server, existing));
+            return false;
+        }
+        int used = ClaimStore.chunksUsed(team);
+        int max = TeamsHook.claimAllowance(team);
+        if (used >= max) {
+            // Members leaving never shrink what's claimed; new team chunks wait until the allowance covers it again.
+            Msg.send(player, "team.full", "used", used, "max", max);
+            return false;
+        }
+        if (com.tac5studios.elementsclaims.integration.Integrations.inColony(player.level(), pos.getMiddleBlockPosition(player.getBlockY()))) {
+            Msg.send(player, "claim.colony");
+            return false;
+        }
+        if (Features.on(Features.CLAIM_MIN_DISTANCE) && ClaimsConfig.minDistance > 0) {
+            Claim near = nearbyOther(dim, pos, player.getUUID(), ClaimsConfig.minDistance);
+            if (near != null) {
+                Msg.send(player, "claim.too_close", "claim", near.name(), "distance", ClaimsConfig.minDistance);
+                return false;
+            }
+        }
+        // One team claim per team; it can have chunks in every dimension.
+        java.util.List<Claim> owned = ClaimStore.ownedBy(team);
+        Claim target = owned.isEmpty() ? null : owned.getFirst();
+        boolean isNew = target == null;
+        Claim c = ClaimStore.addChunk(target, team, false, dim, pos,
+                Manage.clip(ClaimsConfig.teamClaimName.replace("{team}", TeamsHook.name(team)), ClaimsConfig.claimNameMax));
+        if (isNew) {
+            c.setTeam(true);
+            ClaimStore.markDirty();
+            ActionLog.log(ActionLog.Category.CLAIMING, player, c, "team claim made", c.name());
+        }
+        if (!quiet) Msg.send(player, "team.claimed", "claim", c.name(), "used", used + 1, "max", max);
+        ActionLog.log(ActionLog.Category.CLAIMING, player, c, "claimed for team", ActionLog.chunk(dim, pos.x, pos.z));
+        return true;
+    }
+
+    /** A team was disbanded: its team claims go back to wilderness. */
+    public static void teamDisbanded(UUID team) {
+        int removed = ClaimStore.removeTeam(team);
+        if (removed > 0) com.tac5studios.elementsclaims.ElementsClaims.LOGGER.info("[Claims] Team disbanded: {} team claim(s) removed.", removed);
+    }
+
     // ---------- names ----------
 
     public static String ownerName(MinecraftServer server, Claim c) {
         if (c.isAdmin() || c.owner() == null) return Msg.raw("general.server_name");
+        if (c.isTeam()) return TeamsHook.name(c.owner());
         return name(server, c.owner());
     }
 

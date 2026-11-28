@@ -21,6 +21,7 @@ import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -45,6 +46,7 @@ public final class Expiry {
     private Expiry() {}
 
     @SubscribeEvent
+    @SuppressWarnings("unused") // called by the event bus
     public static void onStarted(ServerStartedEvent e) {
         FILE.load();
     }
@@ -112,7 +114,7 @@ public final class Expiry {
         java.util.Map<UUID, Long> allowed = new java.util.HashMap<>();
         int changed = 0;
         for (Claim c : new ArrayList<>(ClaimStore.all())) {
-            if (c.isAdmin() || c.owner() == null) continue;
+            if (c.isAdmin() || c.owner() == null || c.isTeam()) continue; // team claims end when the team disbands
             UUID owner = c.owner();
             if (server.getPlayerList().getPlayer(owner) != null) continue;
             if (exempt.contains(owner.toString()) || exempt.contains(Claiming.name(server, owner).toLowerCase(Locale.ROOT))) continue;
@@ -169,7 +171,7 @@ public final class Expiry {
             }
         }
         if (out.isEmpty()) return playtimeStepsDefault();
-        out.sort((a, b) -> Long.compare(a[0], b[0]));
+        out.sort(Comparator.comparingLong(a -> a[0]));
         return out;
     }
 
@@ -185,7 +187,7 @@ public final class Expiry {
 
     /** Days offline allowed for this much playtime: the highest step reached. Below the first step, the first step counts. */
     static long daysFor(double hours, List<long[]> steps) {
-        long days = steps.get(0)[1];
+        long days = steps.getFirst()[1];
         for (long[] st : steps) if (hours >= st[0]) days = st[1];
         return days;
     }

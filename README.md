@@ -28,6 +28,17 @@ Ranks are set up in Land Config → Ranks. Every flag, for every rank, the land 
 
 Banning someone (Land Config → Bans) takes them off every list in that claim, sub-areas included. Anything they placed in a sub-area becomes yours. If they're standing in the claim, they get moved just outside it.
 
+### Teams
+Team claims work with Elements: Teams, FTB Teams (party teams) or Argonauts (guilds). Nothing changes until one of them is installed; its switch then shows up under `[integrations.mods]` in features.toml, on by default.
+
+Players on a team of two or more get asked **Team claim** or **Personal claim** each time they claim land, whether from the Deed, a command or the map. Only members allowed to claim for the team are asked (Elements: Teams: the Claim for Team permission; FTB Teams and Argonauts: `who_can_claim` under `[teams]` in claims.toml); everyone else just makes personal claims.
+
+Team land goes into one team claim and uses the team's own chunk allowance: chunks per member times the number of members (Elements: Teams sets this itself; for the others it's `chunks_per_member` and `max_chunks` in claims.toml). Nobody's personal chunks are ever used, the leader's included. If members leave and the team ends up with more land than its allowance, nothing is taken away, but new team chunks can't be claimed until enough members join again.
+
+The team leader acts as the owner of the team claim. Other members get the rank set by `member_rank` under `[teams]` in claims.toml. When the team disbands, its team claim goes back to wilderness.
+
+You can also trust a whole team in your own claims with `/trustteam <team> [rank]`, and remove it with `/untrustteam <team>`. Players join and leave that rank as they join and leave the team.
+
 ### Sub-areas
 Open Land Config and go to Sub-areas to get the Sub-area Stick. Right-click two corners with the stick to mark out the area. A sub-area can be any size inside your claim.
 
@@ -92,6 +103,9 @@ All config files are in `config/elements_claims/`.
 - `expiry.toml` controls abandoned claims (off by default). How long an owner can be offline depends on how much they've played, from 2 weeks at 1 hour played up to a year at 30 days played. A claim that gets marked abandoned is still protected for the grace period, then freed.
 - `detected.toml` has the auto-sort results, your overrides and detected machines.
 - `messages.toml` has every player message. Use `&` for colours.
+
+### Web maps
+On BlueMap and squaremap each claim is drawn as one outline, with any unclaimed land inside it cut out. Hovering over it shows the claim name and the owner. The `[maps]` section of claims.toml sets whether the owner is shown, whether private claims are left off, the fill opacity, outline width, layer name and how soon the maps update. Colours are under `[maps.colors]`.
 
 Claim data is saved in `<world>/elements_claims/claims.json`. A copy goes into `backups/` there every hour (the last 5 are kept) and every day (the last 7 are kept). If claims.json ever can't be read, the newest working backup is loaded and staff get an alert. If none of them work, saving is paused so nothing gets overwritten.
 

@@ -58,6 +58,26 @@ too_far = "{prefix}&cYou can only claim from the map within &f{range}&c chunks o
 other_dimension = "{prefix}&cYou can only claim from the map in the dimension you're in."
 marks_full = "{prefix}&cThis claim already has &f{max}&c claim marks."
 
+[team]
+# Elements: Teams. Asked when a player on a team of two or more (with the team's Claim for Team permission) claims land.
+choose = "{prefix}&7Claim this land for your &fteam&7 or as a &fpersonal&7 claim?"
+button_team = "&a[Team claim]"
+button_team_hover = "Uses your team's chunks, never your own."
+button_personal = "&b[Personal claim]"
+button_personal_hover = "Uses your own chunks."
+nothing_to_choose = "{prefix}&7There's nothing waiting to be claimed. Claim the land again."
+cant_claim = "{prefix}&cYou can't claim land for your team."
+claimed = "{prefix}&aChunk claimed for &f{claim}&a. &7(Team chunks: &f{used}&7 / &f{max}&7)"
+claimed_many = "{prefix}&aClaimed &f{count}&a chunk(s) for &f{team}&a. &7(Team chunks: &f{used}&7 / &f{max}&7)"
+unclaimed = "{prefix}&eChunk unclaimed from &f{claim}&e. &7(Team chunks: &f{used}&7 / &f{max}&7)"
+# Members leaving never take claimed land away; new team chunks wait until the team's allowance covers what it has.
+full = "{prefix}&cYour team has claimed all its chunks (&f{used}&c / &f{max}&c). More members give the team more chunks."
+unknown = "{prefix}&cThere's no team called &f{team}&c."
+own_claim = "{prefix}&7That team owns this claim already."
+trusted = "{prefix}&aTeam &f{team}&7 is now trusted in &f{claim}&7 as &f{rank}&7."
+untrusted = "{prefix}&eTeam &f{team}&7 is no longer trusted in &f{claim}&7."
+not_trusted = "{prefix}&7Team {team} isn't trusted there."
+
 [deed]
 name = "&a&lClaim Deed"
 # Lines are split at \n. {used} and {max} update live.

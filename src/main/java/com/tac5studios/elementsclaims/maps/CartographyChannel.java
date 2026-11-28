@@ -311,12 +311,15 @@ public final class CartographyChannel {
         }
         int done = 0;
         if (claim) {
+            java.util.List<Long> list = new java.util.ArrayList<>();
+            for (long ch : chunks) list.add(ch);
+            if (Claiming.askTeamOrPersonal(p, dim, list, null, true)) return;
             int left = Claiming.allowance(p) - ClaimStore.chunksUsed(p.getUUID());
             if (chunks.length > left) {
                 result(p, "map.not_enough", "left", Math.max(0, left));
                 return;
             }
-            for (long ch : chunks) if (Claiming.claimAt(p, dim, new ChunkPos(ch), null, true)) done++;
+            for (long ch : chunks) if (Claiming.claimAt(p, dim, new ChunkPos(ch), null, true, false)) done++;
         } else {
             for (long ch : chunks) if (Claiming.unclaimAt(p, dim, new ChunkPos(ch), true)) done++;
         }
