@@ -333,8 +333,7 @@ public final class TrustCommands {
         return c;
     }
 
-    /** Managers (not the owner) can't touch themselves or anyone at or above their own rank. */
-    /** True when a sub-area manager may not change this player. */
+    /** True when a sub-area manager may not change this player: managers (not the owner) can't touch themselves or anyone at or above their own rank. */
     private static boolean managerMayNot(ServerPlayer p, Claim c, SubArea a, UUID target) {
         if (Manage.full(p, c)) return false;
         if (target.equals(p.getUUID())) return true;
