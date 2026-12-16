@@ -134,9 +134,17 @@ keep_daily = 7
 # Days of action log files to keep in <world>/elements_claims/logs/ (one file per day). 1-365.
 keep_days = 30
 
+[lag]
+# How many claims /claims lag lists in total (3 per page). 3-300.
+top_claims = 30
+# With Elements: Utilities installed: how many of its busiest chunks are added to the report. 3-300.
+top_chunks = 30
+
 [alerts]
 # Staff alerts (for example a broken claims.json) go to the log and to online staff with claims.admin.
-# To also get them in Discord, paste a channel webhook URL here. Blank = off.
-discord_webhook = ""
+# To also get them in Discord, make a webhook in the channel's settings (Integrations, Webhooks) and Copy Webhook URL.
+# It looks like https://discord.com/api/webhooks/<id>/<token>; put the two parts here. Blank = off.
+discord_webhook_id = ""
+discord_webhook_token = ""
 # Role to ping with each alert (the role's ID number, not its name). Blank = no ping.
 discord_role_id = ""

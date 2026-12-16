@@ -1,0 +1,16 @@
+pluginManagement {
+    repositories {
+        maven { url = 'https://maven.neoforged.net/releases' }
+        gradlePluginPortal()
+        mavenCentral()
+    }
+}
+
+plugins {
+    // downloads JDK 25 for the 26.x builds if it isn't installed
+    id 'org.gradle.toolchains.foojay-resolver-convention' version '0.9.0'
+}
+
+rootProject.name = 'versions'
+
+include 'common', 'v3', 'v5', 'v6', 'v9', 'common11', 'v11', 'mc26_1', 'mc26_2', 'mc26_3'

@@ -93,7 +93,7 @@ public final class ClaimCommands {
         if (Features.on(Features.ADMIN)) {
             var claims = Commands.literal("claims")
                     .requires(s -> Perm.has(s, Perm.INFO) || Perm.has(s, Perm.RELOAD) || Perm.has(s, Perm.DETECTED) || Perm.has(s, Perm.IMPORT)
-                            || Perm.has(s, Perm.LOG));
+                            || Perm.has(s, Perm.LOG) || Perm.has(s, Perm.LAG));
             if (Features.on(Features.LOG, Features.LOG_COMMAND)) {
                 // /claims log [page]  ·  /claims log find <text> [page]
                 claims.then(Commands.literal("log").requires(s -> Perm.has(s, Perm.LOG))
@@ -130,6 +130,13 @@ public final class ClaimCommands {
             }
             if (Features.on(Features.ADMIN_RELOAD)) {
                 claims.then(Commands.literal("reload").requires(s -> Perm.has(s, Perm.RELOAD)).executes(ClaimCommands::reload));
+            }
+            if (Features.on(Features.ADMIN_LAG)) {
+                claims.then(Commands.literal("lag").requires(s -> Perm.has(s, Perm.LAG))
+                        .executes(ctx -> com.tac5studios.elementsclaims.admin.LagReport.run(ctx, 1, true))
+                        .then(Commands.argument("page", com.mojang.brigadier.arguments.IntegerArgumentType.integer(1))
+                                .executes(ctx -> com.tac5studios.elementsclaims.admin.LagReport.run(ctx,
+                                        com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "page"), false))));
             }
             d.register(claims);
         }

@@ -1,0 +1,3 @@
+# 26.3 renamed or moved these (regex => replacement).
+\bModConfig\.Type\.COMMON\b => ModConfig.Type.LOCAL
+\.drop\(([^;]+), false\) => .drop($1, false, net.minecraft.util.Prediction.SERVER_ONLY)

@@ -1,0 +1,12 @@
+# 26.1 renamed or moved these. Applied after ../common11/renames.txt (regex => replacement).
+# The last line points the version check at the 26.x adapter (versions/v26).
+\bnet\.minecraft\.world\.inventory\.ClickType\b => net.minecraft.world.inventory.ContainerInput
+\bClickType\b => ContainerInput
+^import net\.neoforged\.neoforge\.event\.level\.BlockEvent; => import net.neoforged.neoforge.event.level.BlockEvent;\nimport net.neoforged.neoforge.event.level.block.BreakBlockEvent;
+\bBlockEvent\.BreakEvent\b => BreakBlockEvent
+\bChunkPos\.asLong\( => ChunkPos.pack(
+\.toLong\(\) => .pack()
+new ChunkPos\((ch|l)\) => ChunkPos.unpack($1)
+new ChunkPos\(pos\) => ChunkPos.containing(pos)
+\b(here|pos|c)\.(x|z)\b(?![\w(]) => $1.$2()
+"v11\.Compat11" => "v26.Compat26"

@@ -38,3 +38,6 @@ tasks.withType(ProcessResources).configureEach {
         expand replaceProperties + [project: project]
     }
 }
+
+// build also makes the 1.21.3+ jars
+tasks.named("build") { dependsOn gradle.includedBuild("versions").task(":assemble") }

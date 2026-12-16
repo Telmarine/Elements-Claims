@@ -14,6 +14,8 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
 
 import java.util.HashSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.Set;
 
 /** config/elements_claims/claims.toml — numbers, items and colours. Read at start and by /claims reload. */
@@ -21,6 +23,7 @@ import java.util.Set;
 public final class ClaimsConfig {
 
     private static final TomlFile FILE = new TomlFile("claims.toml");
+    private static final Pattern OLD_WEBHOOK = Pattern.compile("https://(?:ptb\\.|canary\\.)?discord(?:app)?\\.com/api/webhooks/(\\d+)/([A-Za-z0-9_-]+)/?");
 
     public static int starterAllowance = 100;
     /** Hard cap on separate claims per player. Neither the config nor a permission node can go above this. */
@@ -30,7 +33,9 @@ public final class ClaimsConfig {
     public static int deedCooldownMinutes = 30;
     public static int subAreaLeaveDays = 7;
     public static int backupsKeepHourly = 5, backupsKeepDaily = 7, logKeepDays = 30;
-    public static String alertWebhook = "";
+    public static int lagTopClaims = 30, lagTopChunks = 30;
+    public static String alertWebhookId = "";
+    public static String alertWebhookToken = "";
     public static String alertRoleId = "";
     public static Item stickItem = Items.STICK;
     public static int maxSubAreas = 20;
@@ -79,7 +84,11 @@ public final class ClaimsConfig {
         backupsKeepHourly = Math.max(1, Math.min(48, FILE.num("backups.keep_hourly", 5)));
         backupsKeepDaily = Math.max(1, Math.min(60, FILE.num("backups.keep_daily", 7)));
         logKeepDays = Math.max(1, Math.min(365, FILE.num("log.keep_days", 30)));
-        alertWebhook = FILE.str("alerts.discord_webhook", "");
+        lagTopClaims = Math.max(3, Math.min(300, FILE.num("lag.top_claims", 30)));
+        lagTopChunks = Math.max(3, Math.min(300, FILE.num("lag.top_chunks", 30)));
+        alertWebhookId = FILE.str("alerts.discord_webhook_id", "").trim();
+        alertWebhookToken = FILE.str("alerts.discord_webhook_token", "").trim();
+        oldWebhook(FILE.str("alerts.discord_webhook", "").trim());
         alertRoleId = FILE.str("alerts.discord_role_id", "");
         minDistance = Math.max(0, FILE.num("distance.chunks", 2));
         defaultName = FILE.str("claims.default_name", "{player}'s Claim");
@@ -125,6 +134,19 @@ public final class ClaimsConfig {
 
     public static boolean dimensionAllowed(String dimension) {
         return !disabledDimensions.contains(dimension);
+    }
+
+    /** Claims 1.0.2 and older kept the whole webhook link. Only its ID and token are taken from it. */
+    private static void oldWebhook(String link) {
+        if (link.isEmpty() || !alertWebhookId.isEmpty() || !alertWebhookToken.isEmpty()) return;
+        Matcher m = OLD_WEBHOOK.matcher(link);
+        if (m.matches()) {
+            alertWebhookId = m.group(1);
+            alertWebhookToken = m.group(2);
+            ElementsClaims.LOGGER.warn("[Claims] claims.toml [alerts] discord_webhook is replaced by discord_webhook_id and discord_webhook_token. Using the ID and token from the old link for now; move them to the new keys.");
+        } else {
+            ElementsClaims.LOGGER.warn("[Claims] claims.toml [alerts] discord_webhook is no longer used and isn't a Discord webhook link. Set discord_webhook_id and discord_webhook_token instead.");
+        }
     }
 
     private static Item item(String id, Item def) {

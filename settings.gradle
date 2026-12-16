@@ -7,3 +7,6 @@ pluginManagement {
 }
 
 rootProject.name = 'elements_claims'
+
+// Builds the jars for Minecraft 1.21.3 and up (see versions/)
+includeBuild 'versions'

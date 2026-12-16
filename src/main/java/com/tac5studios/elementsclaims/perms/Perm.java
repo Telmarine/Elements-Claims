@@ -52,6 +52,8 @@ public final class Perm {
     public static final String BYPASS = node("bypass", Who.STAFF, () -> Features.on(Features.PROTECTION));
     public static final String INFO = node("info", Who.STAFF, () -> Features.on(Features.ADMIN, Features.ADMIN_INFO));
     public static final String RELOAD = node("reload", Who.STAFF, () -> Features.on(Features.ADMIN, Features.ADMIN_RELOAD));
+    /** /claims lag: the busiest claims. */
+    public static final String LAG = node("lag", Who.STAFF, () -> Features.on(Features.ADMIN, Features.ADMIN_LAG));
     /** /claims detected: see and set machines found by auto-detect. */
     public static final String DETECTED = node("detected", Who.STAFF, () -> Features.on(Features.DETECT));
     /** /claims import: import claims from other claim mods. */
@@ -113,17 +115,20 @@ public final class Perm {
     }
 
     /** A yes/no node for a player who may be offline (Nexus ranks answer for offline players too). */
+    @SuppressWarnings("ConstantValue") // other permission handlers can return null
     public static boolean offline(UUID player, String node) {
         Entry e = NODES.get(node);
         if (e == null || !e.gate().getAsBoolean()) return false;
         try {
-            return Boolean.TRUE.equals(PermissionAPI.getOfflinePermission(player, e.node()));
+            Boolean b = PermissionAPI.getOfflinePermission(player, e.node());
+            return b != null && b;
         } catch (RuntimeException ex) {
             return false;
         }
     }
 
     /** The claims.limit value for an online player, or -1 when nothing sets it. */
+    @SuppressWarnings("ConstantValue") // other permission handlers can return null
     public static int limit(ServerPlayer player) {
         try {
             Integer v = PermissionAPI.getPermission(player, LIMIT);
@@ -134,6 +139,7 @@ public final class Perm {
     }
 
     /** The claims.properties value for an online player, or -1 when nothing sets it. */
+    @SuppressWarnings("ConstantValue") // other permission handlers can return null
     public static int properties(ServerPlayer player) {
         try {
             Integer v = PermissionAPI.getPermission(player, PROPERTIES);
@@ -144,6 +150,7 @@ public final class Perm {
     }
 
     /** The claims.properties value for an offline player, or -1 when nothing sets it. */
+    @SuppressWarnings("ConstantValue") // other permission handlers can return null
     public static int properties(UUID player) {
         try {
             Integer v = PermissionAPI.getOfflinePermission(player, PROPERTIES);
@@ -154,6 +161,7 @@ public final class Perm {
     }
 
     /** The claims.limit value for an offline player, or -1 when nothing sets it. */
+    @SuppressWarnings("ConstantValue") // other permission handlers can return null
     public static int limit(UUID player) {
         try {
             Integer v = PermissionAPI.getOfflinePermission(player, LIMIT);

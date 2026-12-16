@@ -1,0 +1,13 @@
+# 1.21.11 renamed or moved these. The shared code in versions/common is copied here with
+# each line applied (regex => replacement), then compiled against 1.21.11.
+\bnet\.minecraft\.resources\.ResourceLocation\b => net.minecraft.resources.Identifier
+\bResourceLocation\b => Identifier
+\.location\(\) => .identifier()
+\bnet\.minecraft\.world\.entity\.npc\.Villager\b => net.minecraft.world.entity.npc.villager.Villager
+\bnet\.minecraft\.world\.entity\.npc\.AbstractVillager\b => net.minecraft.world.entity.npc.villager.AbstractVillager
+\bResourceLocationArgument\b => IdentifierArgument
+public void createResult\(\) \{ => protected void createResultInternal() {
+LoadingModList\.get\(\) => net.neoforged.fml.loading.FMLLoader.getCurrent().getLoadingModList()
+@net\.minecraft\.MethodsReturnNonnullByDefault => // MethodsReturnNonnullByDefault is not in 1.21.11
+\bnet\.minecraft\.world\.entity\.vehicle\.Boat\b => net.minecraft.world.entity.vehicle.boat.Boat
+\bnet\.minecraft\.world\.entity\.vehicle\.AbstractMinecart\b => net.minecraft.world.entity.vehicle.minecart.AbstractMinecart

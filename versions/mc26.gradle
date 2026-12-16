@@ -1,0 +1,36 @@
+// Shared setup for the 26.x builds (mc26_1, mc26_2, mc26_3). Each one sets neoVersion and renameFiles
+// before applying this: the shared code in versions/common and the 26.x adapter in versions/v26 get
+// every rename file applied in order, then compile together.
+java.toolchain.languageVersion = JavaLanguageVersion.of(25)
+
+repositories {
+    mavenCentral()
+}
+
+neoForge {
+    version = neoVersion
+}
+
+def renames = renameFiles.collectMany { file(it).readLines() }
+        .findAll { String l -> l.trim() && !l.startsWith('#') }
+        .collect { String l -> String[] p = l.split(' => ', 2); [p[0].trim(), p[1].trim().replace('\\n', '\n')] as String[] }
+def generated = layout.buildDirectory.dir('generated/java')
+
+def generateSource = tasks.register('generateSource', Sync) {
+    from '../common/src/main/java', '../v26/src/main/java'
+    into generated
+    inputs.files renameFiles
+    filter { String line -> renames.inject(line) { String l, String[] r -> l.replaceAll(r[0], r[1]) } }
+}
+
+sourceSets.main.java.srcDirs = [generated]
+compileJava.dependsOn generateSource
+
+tasks.withType(ProcessResources).configureEach {
+    exclude 'META-INF/neoforge.mods.toml'
+}
+
+// JDK 25 warns when Gradle's compiler process loads its native library; this allows it.
+tasks.withType(JavaCompile).configureEach {
+    options.forkOptions.jvmArgs.add('--enable-native-access=ALL-UNNAMED')
+}

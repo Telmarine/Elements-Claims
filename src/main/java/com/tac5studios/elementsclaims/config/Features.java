@@ -71,7 +71,7 @@ public final class Features {
     public static BooleanValue BORDERS, BORDERS_DEED, BORDERS_PREVIEW;
 
     // Admin
-    public static BooleanValue ADMIN, ADMIN_INFO, ADMIN_RELOAD;
+    public static BooleanValue ADMIN, ADMIN_INFO, ADMIN_RELOAD, ADMIN_LAG;
 
     // Saving, alerts and the action log
     public static BooleanValue BACKUPS, BACKUPS_HOURLY, BACKUPS_DAILY, ALERTS, ALERTS_CHAT, ALERTS_DISCORD, LOG, LOG_COMMAND;
@@ -230,6 +230,7 @@ public final class Features {
         ADMIN = sw(b, "enabled", true, "Turn staff commands on or off. (restart)");
         ADMIN_INFO = sw(b, "info", true, "Staff can see a claim's owner, ranks and flags with /claims info. (restart)");
         ADMIN_RELOAD = sw(b, "reload", true, "Reload claims.toml and messages.toml with /claims reload. (restart)");
+        ADMIN_LAG = sw(b, "lag", true, "Staff can see the busiest claims with /claims lag. With Elements: Utilities installed, its busiest chunks are added to the report. (restart)");
         b.pop();
 
         b.comment("Backups of claims.json in <world>/elements_claims/backups/. How many are kept: claims.toml [backups].").push("backups");
@@ -241,7 +242,7 @@ public final class Features {
         b.comment("Staff alerts (a broken claims.json, restores from backup, a broken detected.toml). Always written to the server log.").push("alerts");
         ALERTS = sw(b, "enabled", true, "Turn staff alerts on or off (the server log line is always written).");
         ALERTS_CHAT = sw(b, "chat", true, "Show alerts in chat to online staff with claims.admin, and to staff when they log in.");
-        ALERTS_DISCORD = sw(b, "discord", true, "Send alerts to Discord. Needs [alerts] discord_webhook in claims.toml.");
+        ALERTS_DISCORD = sw(b, "discord", true, "Send alerts to Discord. Needs [alerts] discord_webhook_id and discord_webhook_token in claims.toml.");
         b.pop();
 
         b.comment("Action log: one line per change made through Claims, in <world>/elements_claims/logs/.",

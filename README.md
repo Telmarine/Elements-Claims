@@ -1,10 +1,25 @@
 # Elements: Claims
 
-Elements: Claims is a server-side land claiming mod for NeoForge 1.21.1, part of the Elements family by Telmarine.
+Elements: Claims is a server-side land claiming mod for NeoForge 1.21.1 and up, part of the Elements family by Telmarine.
 
 Players claim chunks with a Claim Deed and trust other players into ranks they set up themselves.
 
 The mod is stand-alone and has no dependencies. Every player gets the starter chunk allowance from `claims.toml`. I built it this way so server owners and devs can hook in their own ranks. Permissions go through NeoForge's permission API, so any permission mod that sets the `claims.limit` number node can give each rank its own allowance. Elements: Nexus is one option, but you don't need it.
+
+## Versions
+
+Every jar has the same features, configs and commands. Grab the one for your Minecraft version.
+
+| Minecraft | Jar |
+| --- | --- |
+| 1.21.1 | `elements_claims-<version>.jar` |
+| 1.21.3 - 1.21.10 | `elements_claims-<version>-1.21.3-10.jar` |
+| 1.21.11 | `elements_claims-<version>-1.21.11.jar` |
+| 26.1.x | `elements_claims-<version>-26.1.jar` |
+| 26.2.x | `elements_claims-<version>-26.2.jar` |
+| 26.3.x | `elements_claims-<version>-26.3.jar` |
+
+1.21.2 isn't supported (NeoForge only had beta builds for it). Hooks into other mods only work on the versions those mods are made for.
 
 ## Players
 
@@ -77,6 +92,8 @@ The outline doesn't glow, so players and blocks in front of it hide it like any 
 
 `/claims reload` reloads the config files.
 
+`/claims lag` lists the busiest claims, by entities and ticking block entities in loaded chunks, three per page. Each line shows the owner, the top mob and the hopper count. Click a line to put a teleport command to that claim's busiest chunk in chat. With Elements: Utilities installed, its busiest chunks are shown on the same pages. How many claims and chunks are listed: `[lag]` in claims.toml.
+
 `/claims log` shows the action log, newest first. `/claims log find <text>` searches it for a player, claim or action, like `/claims log find Steve`. Add a page number to go further back.
 
 ## Permissions
@@ -88,7 +105,7 @@ The outline doesn't glow, so players and blocks in front of it hide it like any 
 | `claims.properties` | `properties.max` | Number node for how many properties a player can own. Capped at 5 no matter what it's set to. Elements: Nexus example: `claims.properties=3` |
 | `claims.admin` | OP | Build and edit in admin claims |
 | `claims.bypass` | OP | Build and edit in any player's claim. I'd only give this to senior staff. |
-| `claims.info`, `claims.reload`, `claims.detected`, `claims.import`, `claims.log` | OP | Staff commands |
+| `claims.info`, `claims.reload`, `claims.detected`, `claims.import`, `claims.log`, `claims.lag` | OP | Staff commands |
 | `claims.expiry.exempt` | OP | Your claims never get marked as abandoned |
 
 **A warning about `claims.admin`:** admin claims can run commands when a player walks in or out, and those commands run as the server console with full OP. Anyone with `claims.admin` can add them, so anyone with that node can effectively run any command on your server, including `op` on themselves. Only give `claims.admin` to people you'd trust with the console. If you'd rather nobody uses this, set `enter_leave_commands = false` under admin claims in features.toml (the Master Control File).
@@ -109,7 +126,7 @@ On BlueMap and squaremap each claim is drawn as one outline, with any unclaimed 
 
 Claim data is saved in `<world>/elements_claims/claims.json`. A copy goes into `backups/` there every hour (the last 5 are kept) and every day (the last 7 are kept). If claims.json ever can't be read, the newest working backup is loaded and staff get an alert. If none of them work, saving is paused so nothing gets overwritten.
 
-Staff alerts show up in the log and in chat for staff with `claims.admin`. To also get them in Discord, set `discord_webhook` and `discord_role_id` under `[alerts]` in claims.toml.
+Staff alerts show up in the log and in chat for staff with `claims.admin`. To also get them in Discord, set `discord_webhook_id`, `discord_webhook_token` (the two parts after `/webhooks/` in the webhook's URL) and optionally `discord_role_id` under `[alerts]` in claims.toml. Alerts only ever go to Discord.
 
 ### Action log
 Every change made through Claims gets one line in `<world>/elements_claims/logs/actions-<date>.log`: chunks claimed and unclaimed, properties made, renamed and transferred, players trusted, promoted, banned, flag and rank changes, sub-areas and their players, admin claim settings, imports, abandoned claims, restores from backup, and staff using `claims.bypass` in someone else's claim. Each line looks like this:
@@ -128,6 +145,11 @@ For the action log, `ClaimsAPI.onAction(entry -> ...)` gets every logged action 
 
 ## Building
 
-Run `gradlew build`. The jar ends up in `build/libs/elements_claims-<version>.jar`.
+All jars land in `build/libs/`.
+
+- 1.21.1: `gradlew build` (Java 21)
+- 1.21.3 and up: `gradlew -p versions assemble` (the 26.x jars need JDK 25; Gradle downloads it if it's missing)
+
+The 1.21.1 code is in `src/`. The newer versions share the code in `versions/common`; the calls that differ per version are in `versions/v3`, `v5`, `v6`, `v9`, `v11` and `v26`, and the rename lists for 1.21.11 and 26.x are in `versions/common11` and `versions/mc26_*`.
 
 The full design is in `docs/SPEC.md` and the research notes are in `docs/claims-research.md`.

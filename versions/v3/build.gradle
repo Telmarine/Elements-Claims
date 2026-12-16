@@ -1,0 +1,21 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.148'
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+repositories {
+    mavenCentral()
+}
+
+// 1.21.3 - 1.21.4
+neoForge {
+    version = '21.3.100'
+}
+
+dependencies {
+    compileOnly files('../common/build/classes/java/main')
+}
+
+compileJava.dependsOn ':common:compileJava'

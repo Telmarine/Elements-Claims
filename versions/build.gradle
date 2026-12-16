@@ -1,0 +1,46 @@
+// Builds the jars for Minecraft 1.21.3 and up. The 1.21.1 jar is built by the main project.
+// The 26.x jars need JDK 25.
+// Mod info (mod_version and the rest) comes from the main gradle.properties.
+plugins {
+    id 'base'
+}
+
+def mod = new Properties()
+file('../gradle.properties').withInputStream { mod.load(it) }
+
+// name: the Minecraft part of the file name, code: the shared code project, adapters: the version projects
+def versionJar = { String taskName, String name, String mcRange, String neoRange, String code, List<String> adapters ->
+    def props = [
+            loader_version_range: mod.loader_version_range,
+            mod_id: mod.mod_id, mod_name: mod.mod_name, mod_license: mod.mod_license,
+            mod_version: mod.mod_version, mod_authors: mod.mod_authors, mod_description: mod.mod_description,
+            minecraft_version_range: mcRange,
+            neo_version_range: neoRange,
+    ]
+    def jar = tasks.register(taskName, Jar) {
+        group = 'build'
+        description = "Builds the ${name} jar."
+        dependsOn ":${code}:classes"
+        adapters.each { dependsOn ":${it}:classes" }
+        archiveFileName = "${mod.mod_id}-${mod.mod_version}-${name}.jar"
+        destinationDirectory = file('../build/libs')
+        from "${code}/build/classes/java/main"
+        adapters.each { from "${it}/build/classes/java/main" }
+        from('common/src/main/resources') { exclude 'META-INF/neoforge.mods.toml' }
+        from('common/src/main/resources/META-INF/neoforge.mods.toml') {
+            into 'META-INF'
+            expand(props)
+        }
+        // compile-only stubs of other mods' classes (Create, Crystal Tools) never ship
+        exclude 'com/simibubi/**', 'dev/willyelton/**'
+        inputs.properties props
+        manifest { attributes('Implementation-Title': mod.mod_name, 'Implementation-Version': mod.mod_version) }
+    }
+    tasks.named('assemble') { dependsOn jar }
+}
+
+versionJar('jar1_21_3_10', '1.21.3-10', '[1.21.3,1.21.10]', '[21.3.0-beta,21.11)', 'common', ['v3', 'v5', 'v6', 'v9'])
+versionJar('jar1_21_11', '1.21.11', '[1.21.11]', '[21.11.0,21.12)', 'common11', ['v11'])
+versionJar('jar26_1', '26.1', '[26.1,26.2)', '[26.1.0,26.2)', 'mc26_1', [])
+versionJar('jar26_2', '26.2', '[26.2,26.3)', '[26.2.0,26.3)', 'mc26_2', [])
+versionJar('jar26_3', '26.3', '[26.3,26.4)', '[26.3.0,26.4)', 'mc26_3', [])

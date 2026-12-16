@@ -171,6 +171,7 @@ Known-mod hooks switch on only when that mod is installed (detected by mod ID at
 - `/claims info` — owner, ranks and flags of the claim you're in
 - `/claims reload`
 - `/claims log [page]` · `/claims log find <text> [page]` — action log, newest first
+- `/claims lag [page]` — busiest claims (entities + ticking block entities in loaded chunks, 3 per page, click to get a teleport command); with Elements: Utilities installed its busiest chunks are added on the same pages (read by reflection, skipped when its lag report is off). Counts: claims.toml `[lag]` top_claims / top_chunks. Switch: features.toml `[admin] lag`
 
 **Permission nodes** (NeoForge permission API — managed by Nexus ranks)
 | Node | Default | For |
@@ -180,7 +181,7 @@ Known-mod hooks switch on only when that mod is installed (detected by mod ID at
 | `claims.properties` | `properties.max` (1) | properties (separate named claims) per player (number node, hard cap 5; `property_limit` switch in features.toml) |
 | `claims.admin` | OP | Admin Deed; build and edit in admin claims automatically |
 | `claims.bypass` | OP | build and edit in any player claim automatically (no toggle), ignore lag limits — give only to senior staff ranks |
-| `claims.detected` · `claims.import` · `claims.reload` · `claims.log` | OP | staff commands |
+| `claims.detected` · `claims.import` · `claims.reload` · `claims.log` · `claims.lag` | OP | staff commands |
 
 **Overlap guard:** another claim mod installed (OPAC, FTB Chunks, Flan, Cadmus) → import-only mode: everything off except importers, `/claims reload`, `/claims log`, backups and alerts; staff alert with the import command. Removing the other mod and restarting turns Claims on. `[overlap_guard] force_on` skips it.
 
@@ -193,7 +194,7 @@ Known-mod hooks switch on only when that mod is installed (detected by mod ID at
 - `detected.toml` — auto-sort results + server owner overrides
 - `messages.toml` — all player-facing messages, `&` colours
 - Claim data lives in the world folder (like the Nexus store), with hourly (last 5) and daily (last 7) backups in `elements_claims/backups/`. If claims.json can't be read, the newest backup that works is loaded and staff are alerted; if none works, saving is paused.
-- Staff alerts go to the log, online staff with `claims.admin`, and optionally a Discord webhook with a role ping (`[alerts]` in claims.toml).
+- Staff alerts go to the log, online staff with `claims.admin`, and optionally a Discord webhook with a role ping (`[alerts]` in claims.toml: `discord_webhook_id`, `discord_webhook_token`, `discord_role_id`).
 - Action log: `<world>/elements_claims/logs/actions-YYYY-MM-DD.log`, one line per change (`time | category | who | claim (owner) | action | details`). Categories: claiming, members, bans, settings, sub_areas, transfers, staff, system. Written on a background thread; files older than `log.keep_days` deleted at startup. Staff bypass use is logged once per player, claim and flag every 10 minutes. API: `ClaimsAPI.onAction`, `ClaimsAPI.logAction`.
 
 ## 11. Still to decide (open)
@@ -278,3 +279,14 @@ No new nodes. `claims.limit`, `claims.properties`, `claims.bypass` and `claims.a
 ### Docs
 - README: a short "Codex: Cartography" section (claims on the map, claiming from the map, claim marks; Cartography is optional).
 - The map channel format is written up in `docs/MAP_CHANNEL.md`, so other map mods could read it later.
+
+## 1.0.3: CurseForge code and file safety policy (built)
+
+Reason: CurseForge changed its Code and File Safety Policy (15 Dec 2026). Every network address a mod contacts must be written in the mod's code; addresses loaded at runtime from an outside file are not allowed. The alert webhook in `claims.toml` (`alerts.discord_webhook`) is a full URL read from the config, which breaks that rule.
+
+- The webhook base address `https://discord.com/api/webhooks/` is written in the code. Nothing else can be contacted.
+- `claims.toml` `[alerts]`: `discord_webhook` is replaced by `discord_webhook_id` and `discord_webhook_token` (the two parts after `/webhooks/` in the link Discord gives you). `discord_role_id` stays.
+- `discord_webhook_id` must be digits only and `discord_webhook_token` letters, digits, `-` and `_` only; anything else is refused with a console warning and no alert is sent.
+- Old configs: while the new keys are empty, the ID and token are taken from an old `discord_webhook` Discord link (the address itself is never used), with a console warning to move them to the new keys. Any other link is ignored with a console warning.
+- Config comments, README and CF description updated to match.
+- Applies to the 1.21.1 src and versions/common (every version jar).

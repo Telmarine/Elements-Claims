@@ -524,6 +524,20 @@ none_found = "{prefix}&7No action log lines with &f{text}&7."
 more = "&e[Next page]"
 more_hover = "Show the next page"
 
+[lag]
+# /claims lag
+empty = "{prefix}&7No claims have entities or ticking block entities in loaded chunks."
+header = "{prefix}&7Busiest claims &8(page {page}/{pages})"
+line = "&e#{rank} &f{claim} &7({owner}, {chunks} chunks) &8| &7Entities &f{entities} &8| &7Ticking blocks &f{ticking} &8| &7Hoppers &f{hoppers} &8| &7Top &f{top}"
+chunks_header = "{prefix}&7Busiest chunks, from Elements: Utilities &8(page {page}/{pages})"
+chunk_line = "&e#{rank} &7{dim} &f{x}, {z} &8| &7Entities &f{entities} &8| &7Block entities &f{block_entities} &8| &7Hoppers &f{hoppers} &8| &7Top &f{top}"
+none = "-"
+teleport_hover = "Click to put a teleport command in chat"
+prev = "&b[« Previous]"
+prev_hover = "Previous page"
+next = "&b[Next »]"
+next_hover = "Next page"
+
 [import]
 unknown = "{prefix}&cUnknown mod '{mod}'. Use one of: {mods}"
 failed = "{prefix}&cImport from {mod} failed: {reason}"
